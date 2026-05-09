@@ -12,12 +12,8 @@ services:
       - key: PYTHON_VERSION
         value: 3.11.10
       - key: YSTR_DB_PATH
-        value: /var/data/ystr.db
+        value: /tmp/ystr.db
       - key: COURT_API_ENDPOINT
         value: https://mock-ecourts.api/v1/forensic/submit
       - key: COURT_API_KEY
         value: MOCK-DEV-KEY
-    disk:
-      name: ystr-data
-      mountPath: /var/data
-      sizeGB: 1
