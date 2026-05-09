@@ -1,0 +1,158 @@
+{% extends "_base.html" %}
+{% block title %}Mixture Deconvolution — {{ case.case_id }}{% endblock %}
+{% block topbar_breadcrumb %}<span>•</span><span>CASE:</span><span class="text-accent font-mono">{{ case.case_id }}</span><span>•</span><span>MIXTURE DECONVOLUTION</span>{% endblock %}
+
+{% block content %}
+<div class="grid grid-cols-12 gap-5">
+  <div class="col-span-8 space-y-5">
+
+    <!-- NOC posterior -->
+    <div class="card p-5">
+      <h3 class="text-[10px] font-mono tracking-widest text-ink-dim uppercase mb-4">Number of Contributors (NOC) Posterior</h3>
+      <canvas id="noc-chart" width="700" height="220"></canvas>
+      <div class="mt-3 px-4 py-3 bg-surface-3 flex items-center justify-between">
+        <span class="text-sm">Most likely NOC: <span id="noc-best" class="text-accent font-bold font-mono">—</span></span>
+        <span class="text-xs text-ink-dim">posterior <span id="noc-prob" class="font-mono">—</span></span>
+      </div>
+    </div>
+
+    <!-- Locus assignment table -->
+    <div class="card">
+      <div class="px-5 py-3 border-b border-divider/30 bg-surface-3 flex items-center justify-between">
+        <h3 class="text-[11px] font-mono tracking-widest text-ink uppercase">Locus-by-Locus Assignment</h3>
+        <div class="flex items-center gap-3 text-xs font-mono">
+          <span class="flex items-center gap-1"><span class="w-2 h-2 bg-accent rounded-full"></span>C1</span>
+          <span class="flex items-center gap-1"><span class="w-2 h-2 bg-mint rounded-full"></span>C2</span>
+          <span class="flex items-center gap-1"><span class="w-2 h-2 bg-warn rounded-full"></span>C3</span>
+        </div>
+      </div>
+      <table class="w-full text-sm" id="deconv-table">
+        <thead class="text-[10px] tracking-widest uppercase font-mono text-ink-dim">
+          <tr class="border-b border-divider/30">
+            <th class="text-left px-5 py-3 font-medium">Y-STR Locus</th>
+            <th class="text-left px-3 py-3 font-medium">Contributor 1</th>
+            <th class="text-left px-3 py-3 font-medium">Contributor 2</th>
+            <th class="text-left px-3 py-3 font-medium">Contributor 3</th>
+          </tr>
+        </thead>
+        <tbody id="deconv-body"><tr><td colspan="4" class="text-center text-ink-muted py-8">Loading…</td></tr></tbody>
+      </table>
+    </div>
+
+    <div class="flex items-center justify-between gap-3 pt-2">
+      <button class="btn-secondary"><span class="material-symbols-outlined text-[18px]">flag</span>Flag as uninterpretable</button>
+      <div class="flex gap-3">
+        <button class="btn-secondary"><span class="material-symbols-outlined text-[18px]">tune</span>Re-run with adjusted prior</button>
+        <a href="/database?case={{ case.case_id }}" class="btn-primary">
+          <span class="material-symbols-outlined text-[18px]">check_circle</span>
+          Accept profiles &amp; proceed
+        </a>
+      </div>
+    </div>
+  </div>
+
+  <!-- Contributor profile cards -->
+  <div class="col-span-4 space-y-4">
+    <h3 class="text-[10px] font-mono tracking-widest text-ink-dim uppercase">Contributor Profiles</h3>
+    <div id="contributor-cards" class="space-y-4"></div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script src="/static/js/app.js"></script>
+<script>
+const CASE_ID = "{{ case.case_id }}";
+
+function drawNOC(canvas, posterior) {
+  const ctx = canvas.getContext("2d");
+  const W = canvas.width, H = canvas.height;
+  ctx.clearRect(0, 0, W, H);
+  const pad = { l: 50, r: 20, t: 20, b: 30 };
+  const keys = Object.keys(posterior).sort((a, b) => +a - +b);
+  const max = Math.max(...Object.values(posterior));
+  const barW = (W - pad.l - pad.r) / keys.length * 0.55;
+  const slot = (W - pad.l - pad.r) / keys.length;
+
+  // y-axis labels
+  ctx.fillStyle = "#8A938D"; ctx.font = "10px 'JetBrains Mono', monospace";
+  for (let i = 0; i <= 5; i++) {
+    const v = (1.0 * (1 - i / 5)).toFixed(1);
+    const y = pad.t + (H - pad.t - pad.b) * (i / 5);
+    ctx.fillText(v, 8, y + 3);
+    ctx.strokeStyle = "#2A5C4A"; ctx.lineWidth = 0.4;
+    ctx.beginPath(); ctx.moveTo(pad.l, y); ctx.lineTo(W - pad.r, y); ctx.stroke();
+  }
+  // bars
+  keys.forEach((k, i) => {
+    const v = posterior[k];
+    const x = pad.l + slot * i + (slot - barW) / 2;
+    const h = (H - pad.t - pad.b) * v;
+    const y = (H - pad.b) - h;
+    ctx.fillStyle = v === max ? "#D4F542" : "#2A5C4A";
+    ctx.fillRect(x, y, barW, h);
+    ctx.fillStyle = "#F0F4F2";
+    ctx.fillText(k, x + barW/2 - 3, H - 12);
+  });
+}
+
+function renderTable(rows) {
+  const body = document.getElementById("deconv-body");
+  body.innerHTML = "";
+  rows.forEach(row => {
+    const cells = ['', '', ''];
+    row.contributors.forEach(c => {
+      const cls = c.probability < 0.80 ? "text-warn" : "text-ink";
+      cells[c.contributor_id - 1] = `
+        <td class="px-3 py-3 font-mono">
+          <span class="${cls} text-base">${c.allele}</span>
+          <span class="text-[10px] text-ink-muted ml-1">${(c.probability * 100).toFixed(0)}%</span>
+          ${c.probability < 0.80 ? '<span class="inline-block ml-1 w-1.5 h-1.5 bg-warn rounded-full"></span>' : ''}
+        </td>`;
+    });
+    body.insertAdjacentHTML("beforeend", `
+      <tr class="border-b border-divider/20 hover:bg-surface-3/30">
+        <td class="px-5 py-3 font-mono text-xs text-ink-dim">${row.locus}</td>
+        ${cells.join('') || '<td class="px-3 py-3 text-ink-muted">—</td>'.repeat(3 - row.contributors.length)}
+      </tr>`);
+  });
+}
+
+function renderContributors(profiles) {
+  const wrap = document.getElementById("contributor-cards");
+  wrap.innerHTML = "";
+  const colors = ["bg-accent/70", "bg-mint/60", "bg-warn/60"];
+  profiles.forEach((p, i) => {
+    const bars = p.alleles.map(a => {
+      const ratio = (a.allele - 8) / 25;
+      const h = Math.max(8, Math.round(ratio * 36));
+      return `<div class="bar ${colors[i % 3]}" style="height: ${h}px" title="${a.locus}: ${a.allele}"></div>`;
+    }).join('');
+    wrap.insertAdjacentHTML("beforeend", `
+      <div class="card p-4 ${p.is_partial ? 'border-warn/50' : ''}">
+        <div class="flex items-center justify-between mb-3">
+          <h4 class="font-head font-semibold">Contributor ${p.contributor_id}</h4>
+          <span class="pill ${p.is_partial ? 'pill-warn' : 'pill-pass'} font-mono">Pr(C) = ${p.probability}</span>
+        </div>
+        <div class="bar-row mb-3">${bars}</div>
+        <button class="btn-secondary w-full justify-center text-xs"
+                onclick="location.href='/database'">
+          ${p.is_partial ? '<span class="material-symbols-outlined text-[16px]">warning</span> Partial Profile' : '<span class="material-symbols-outlined text-[16px]">search</span> Match against database'}
+        </button>
+      </div>`);
+  });
+}
+
+async function load() {
+  try {
+    const data = await YT.api(`/api/cases/${CASE_ID}/analysis`);
+    drawNOC(document.getElementById("noc-chart"), data.noc_posterior || {});
+    document.getElementById("noc-best").textContent = data.noc_estimate;
+    document.getElementById("noc-prob").textContent = (data.noc_posterior_top || 0).toFixed(2);
+    renderTable(data.deconvolution || []);
+    renderContributors(data.contributors || []);
+  } catch (e) { YT.toast(e.message, "error"); }
+}
+load();
+</script>
+{% endblock %}

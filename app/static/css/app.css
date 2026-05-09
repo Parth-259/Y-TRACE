@@ -1,0 +1,119 @@
+/* Forensic Precision System — global tweaks */
+
+* { box-sizing: border-box; }
+
+html, body { height: 100%; }
+
+/* Sharp corners everywhere */
+button, input, select, textarea, .btn, .card {
+  border-radius: 0 !important;
+}
+
+/* Scrollbar — minimal & dark */
+::-webkit-scrollbar { width: 8px; height: 8px; }
+::-webkit-scrollbar-track { background: #0F3D2E; }
+::-webkit-scrollbar-thumb { background: #2A5C4A; }
+::-webkit-scrollbar-thumb:hover { background: #1B5544; }
+
+/* Buttons */
+.btn-primary {
+  background: #D4F542;
+  color: #0F3D2E;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  padding: 0.6rem 1rem;
+  font-size: 0.8rem;
+  border: none;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  transition: filter 120ms;
+}
+.btn-primary:hover { filter: brightness(1.08); }
+.btn-primary:disabled { opacity: 0.4; cursor: not-allowed; }
+
+.btn-secondary {
+  background: transparent;
+  color: #F0F4F2;
+  border: 1px solid #1B5544;
+  padding: 0.55rem 1rem;
+  font-size: 0.8rem;
+  font-weight: 500;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+.btn-secondary:hover { background: #143F33; }
+
+.btn-ghost {
+  background: transparent;
+  color: #C0C8C3;
+  font-size: 0.8rem;
+  cursor: pointer;
+  border: none;
+  padding: 0.4rem 0.7rem;
+}
+.btn-ghost:hover { color: #F0F4F2; }
+
+/* Cards */
+.card {
+  background: #143F33;
+  border: 1px solid rgba(42, 92, 74, 0.4);
+}
+.card-elevated {
+  background: #1B5544;
+}
+
+/* Status pills */
+.pill {
+  display: inline-block;
+  padding: 0.15rem 0.55rem;
+  font-size: 0.7rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  border: 1px solid;
+}
+.pill-warn { background: rgba(255,107,107,0.10); color: #FF6B6B; border-color: #8B2C2C; }
+.pill-pass { background: rgba(127,255,176,0.08); color: #7FFFB0; border-color: #235D44; }
+.pill-pending { background: transparent; color: #C0C8C3; border-color: #2A5C4A; }
+.pill-accent { background: rgba(212,245,66,0.10); color: #D4F542; border-color: rgba(212,245,66,0.4); }
+
+/* Mono font for tabular figures */
+.mono { font-family: 'JetBrains Mono', monospace; font-feature-settings: 'tnum' 1; }
+
+/* Form inputs */
+input[type=text], input[type=number], input[type=search], select, textarea {
+  background: #0B2D22;
+  border: 1px solid #2A5C4A;
+  color: #F0F4F2;
+  padding: 0.5rem 0.7rem;
+  font-size: 0.85rem;
+  width: 100%;
+  font-family: inherit;
+}
+input[type=text]:focus, input[type=number]:focus, input[type=search]:focus,
+select:focus, textarea:focus {
+  outline: none;
+  border-color: #D4F542;
+}
+
+/* Locus ladder bars (contributor profile mini-charts) */
+.bar-row { display: flex; gap: 3px; align-items: flex-end; height: 36px; }
+.bar { width: 14px; background: #7FFFB0; opacity: 0.55; }
+
+/* Toast */
+.toast {
+  position: fixed; top: 16px; right: 16px; z-index: 9999;
+  background: #143F33; border: 1px solid #D4F542; color: #F0F4F2;
+  padding: 0.8rem 1.2rem; min-width: 280px;
+  font-size: 0.85rem;
+  box-shadow: 0 4px 20px rgba(0,0,0,0.4);
+}
+.toast.error { border-color: #FF6B6B; }
+.toast.success { border-color: #7FFFB0; }

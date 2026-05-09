@@ -1,0 +1,164 @@
+{% extends "_base.html" %}
+{% block title %}Database Query — Y-TRACE INDIA{% endblock %}
+{% block topbar_breadcrumb %}<span>•</span><span class="text-accent font-mono">DATABASE QUERY</span>{% endblock %}
+
+{% block content %}
+<div class="grid grid-cols-12 gap-5">
+  <!-- LEFT: query builder -->
+  <div class="col-span-5">
+    <div class="card p-5">
+      <div class="flex items-center justify-between mb-4">
+        <h2 class="font-head text-base font-semibold text-ink">Y-STR Database Query</h2>
+        <span class="material-symbols-outlined text-ink-dim">search</span>
+      </div>
+
+      <label class="text-[10px] font-mono tracking-widest text-ink-dim uppercase">Reference Population Model</label>
+      <select id="population" class="mb-1">
+        <option>All India (National Composite)</option>
+        <option>North India</option>
+        <option>South India</option>
+        <option>East India</option>
+        <option>West India</option>
+        <option>Central India</option>
+        <option>North-East India</option>
+        <option>Indo-Aryan speakers</option>
+        <option>Dravidian speakers</option>
+        <option>Tibeto-Burman speakers</option>
+        <option>Austroasiatic speakers</option>
+      </select>
+      <p class="text-[11px] italic text-ink-muted mb-5">
+        ⓘ Caste and sub-caste filters are not available by design. See ethics policy.
+      </p>
+
+      <div class="flex items-center justify-between mb-3">
+        <h3 class="text-[10px] font-mono tracking-widest text-ink-dim uppercase">Haplotype Profile (Yfiler+)</h3>
+      </div>
+      <div class="grid grid-cols-2 gap-3" id="locus-grid">
+        {% set defaults = {'DYS390':24, 'DYS389I':13, 'DYS389II':29, 'DYS391':10, 'DYS385a':11, 'DYS385b':14, 'DYS439':12, 'DYS438':10, 'DYS437':15, 'DYS448':19} %}
+        {% for locus, val in defaults.items() %}
+        <label class="bg-surface-4 border border-divider/30 px-3 py-2 flex items-center justify-between gap-2">
+          <span class="text-[11px] font-mono tracking-wider text-ink-dim">{{ locus }}</span>
+          <input type="number" data-locus="{{ locus }}" value="{{ val }}" min="5" max="40"
+                 class="w-12 bg-transparent text-accent font-mono font-bold text-right border-0 p-0 focus:outline-none" />
+        </label>
+        {% endfor %}
+      </div>
+
+      <button id="run-query" class="btn-primary w-full justify-center mt-5">
+        <span class="material-symbols-outlined text-[18px]">analytics</span>
+        Compute Likelihood Ratio
+      </button>
+    </div>
+  </div>
+
+  <!-- RIGHT: results -->
+  <div class="col-span-7 space-y-5">
+    <div class="card p-5">
+      <div class="flex items-center justify-between mb-4">
+        <h3 class="text-[10px] font-mono tracking-widest text-ink-dim uppercase">Haplotype Frequency by Region</h3>
+        <div class="flex items-center gap-2 text-xs font-mono">
+          <span class="text-ink-dim">Rare</span>
+          <div class="w-24 h-2 bg-gradient-to-r from-surface-3 to-accent"></div>
+          <span class="text-ink-dim">Common</span>
+        </div>
+      </div>
+      <div id="region-grid" class="grid grid-cols-3 gap-3"></div>
+      <div class="mt-4 px-3 py-2 bg-surface-3 inline-flex items-center gap-2">
+        <span class="w-2 h-2 bg-accent rounded-full"></span>
+        <span class="text-sm">Frequency in this population: <span id="freq" class="font-mono text-accent font-bold">—</span></span>
+      </div>
+    </div>
+
+    <div class="card p-5">
+      <h3 class="text-[10px] font-mono tracking-widest text-ink-dim uppercase mb-4">Likelihood Ratio Result</h3>
+      <div class="grid grid-cols-2 gap-6 items-center">
+        <div>
+          <div class="font-mono text-accent font-bold text-5xl mb-2"><span id="lr-value">—</span></div>
+          <div class="text-sm" id="lr-interp">Awaiting query…</div>
+          <div class="text-xs text-ink-dim font-mono mt-1">95% CI: <span id="lr-ci">—</span></div>
+        </div>
+        <div>
+          <h4 class="text-[10px] font-mono tracking-widest text-ink-dim uppercase mb-2">Feature Importance (rarity drivers)</h4>
+          <div id="feat-importance" class="space-y-1.5"></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="card p-3 border-l-4 border-accent flex items-start gap-3">
+      <span class="material-symbols-outlined text-accent">warning</span>
+      <div>
+        <div class="text-sm font-bold text-ink">Y-STR identifies a paternal lineage, not a unique individual.</div>
+        <div class="text-xs text-ink-dim">This evidence must be combined with autosomal STR for individual identification.</div>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script src="/static/js/app.js"></script>
+<script>
+function fmtSci(x) {
+  if (x === null || x === undefined) return "—";
+  const e = Math.floor(Math.log10(Math.abs(x)));
+  const m = (x / Math.pow(10, e)).toFixed(1);
+  return `${m} × 10`.concat(`<sup>${e}</sup>`);
+}
+
+function renderRegionGrid(rb) {
+  const grid = document.getElementById("region-grid");
+  grid.innerHTML = "";
+  const max = Math.max(...Object.values(rb).map(r => r.frequency_per_thousand));
+  for (const [name, info] of Object.entries(rb)) {
+    const intensity = Math.min(1, info.frequency_per_thousand / (max || 1));
+    grid.insertAdjacentHTML("beforeend", `
+      <div class="p-4 border border-divider/30" style="background: rgba(212,245,66,${intensity * 0.3})">
+        <div class="text-[11px] font-mono tracking-widest text-ink-dim uppercase">${name}</div>
+        <div class="font-head text-2xl font-semibold text-ink mt-1">${info.match_count}</div>
+        <div class="text-[11px] text-ink-muted">in ${info.sample_count.toLocaleString()} samples</div>
+        <div class="text-[10px] font-mono text-accent mt-1">${info.frequency_per_thousand.toFixed(3)} / 1000</div>
+      </div>
+    `);
+  }
+}
+
+document.getElementById("run-query").addEventListener("click", async () => {
+  const profile = {};
+  document.querySelectorAll("[data-locus]").forEach(inp => {
+    profile[inp.dataset.locus] = parseInt(inp.value, 10);
+  });
+  const population = document.getElementById("population").value;
+
+  try {
+    const r = await YT.api("/api/haplotype/query", {
+      method: "POST", body: { profile, population },
+    });
+    document.getElementById("freq").textContent = r.frequency_estimate;
+    document.getElementById("lr-value").innerHTML = `LR = ${fmtSci(r.likelihood_ratio)}`;
+    document.getElementById("lr-interp").textContent = r.interpretation;
+    document.getElementById("lr-ci").innerHTML = `[${fmtSci(r.lr_ci_low)} — ${fmtSci(r.lr_ci_high)}]`;
+    renderRegionGrid(r.region_breakdown);
+    const fi = document.getElementById("feat-importance");
+    fi.innerHTML = "";
+    r.feature_importance.forEach(f => {
+      const pct = Math.round(f.importance * 100);
+      fi.insertAdjacentHTML("beforeend", `
+        <div class="flex items-center gap-2 text-xs">
+          <span class="font-mono w-16">${f.locus}</span>
+          <div class="flex-1 h-1.5 bg-surface-4">
+            <div class="h-full bg-accent" style="width: ${pct}%"></div>
+          </div>
+          <span class="font-mono w-8 text-right">${pct}%</span>
+        </div>
+      `);
+    });
+    YT.toast("LR computed.", "success");
+  } catch (e) {
+    YT.toast(e.message, "error");
+  }
+});
+
+// Auto-run on page load with defaults
+document.getElementById("run-query").click();
+</script>
+{% endblock %}

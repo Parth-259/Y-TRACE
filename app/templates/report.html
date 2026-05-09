@@ -1,0 +1,232 @@
+{% extends "_base.html" %}
+{% block title %}Report — {{ case.case_id }}{% endblock %}
+{% block topbar_breadcrumb %}<span>•</span><span>CASE:</span><span class="text-accent font-mono">{{ case.case_id }}</span><span>•</span><span>COURT REPORT</span>{% endblock %}
+
+{% block content %}
+<!-- Toolbar -->
+<div class="flex items-center justify-between mb-5 gap-3 flex-wrap">
+  <div class="flex items-center gap-3">
+    <span class="pill pill-accent font-mono">MODEL: {{ an.pipeline_version if an else 'Y-GEN v3.2.1' }}</span>
+    <span class="pill pill-pending font-mono">STATUS: {{ rep.status if rep else 'DRAFT' }}</span>
+    {% if rep and rep.court_receipt_number %}
+    <span class="pill pill-pass font-mono">COURT RECEIPT: {{ rep.court_receipt_number }}</span>
+    {% endif %}
+  </div>
+  <div class="flex items-center gap-2 flex-wrap">
+    <button id="sign-analyst" class="btn-secondary"><span class="material-symbols-outlined text-[18px]">draw</span>Sign as Analyst</button>
+    <button id="send-supervisor" class="btn-secondary"><span class="material-symbols-outlined text-[18px]">forward</span>Send to Supervisor</button>
+    <button id="sign-supervisor" class="btn-secondary"><span class="material-symbols-outlined text-[18px]">approval</span>Supervisor Sign-Off</button>
+    <button id="generate-pdf" class="btn-secondary"><span class="material-symbols-outlined text-[18px]">picture_as_pdf</span>Export as PDF</button>
+    <button id="download-pdf" class="btn-secondary"><span class="material-symbols-outlined text-[18px]">download</span>Download PDF</button>
+  </div>
+</div>
+
+<div class="grid grid-cols-12 gap-5">
+  <!-- Document preview -->
+  <div class="col-span-9 card p-8 bg-surface-2">
+
+    <h1 class="font-head text-xl font-bold tracking-wide mb-4">FORENSIC GENOMIC ANALYSIS REPORT</h1>
+    <div class="grid grid-cols-2 gap-3 text-sm">
+      <div><span class="text-ink-dim">Case Reference:</span> <span class="font-mono text-accent">{{ case.case_id }}</span></div>
+      <div><span class="text-ink-dim">Date of Issue:</span> <span class="font-mono">{{ case.received_date.strftime('%Y-%m-%d') }}</span></div>
+      <div><span class="text-ink-dim">Reporting Lab:</span> CFSL Delhi</div>
+      <div><span class="text-ink-dim">Lead Analyst:</span> {{ rep.analyst_signature if rep and rep.analyst_signature else 'Pending' }}</div>
+    </div>
+
+    <hr class="my-5 border-divider/40" />
+
+    <h2 class="font-head text-base font-semibold mb-2">2. Methodology &amp; Detection Pathway</h2>
+    <p class="text-sm leading-relaxed text-ink-dim mb-5">
+      {{ rep.methodology_text if rep and rep.methodology_text else 'Standard Y-STR analysis pipeline applied via ' + (case.pathway or 'YSTR-SHERLOCK') + '. Detection uses Cas12a-based allele-length discrimination on RPA-amplified Y-STR loci. Pipeline: ' + (an.pipeline_version if an else 'Y-GEN v3.2.1') + '.' }}
+    </p>
+
+    <h2 class="font-head text-base font-semibold mb-2">3. Chain of Custody Summary</h2>
+    {% if rep %}
+    <div class="text-sm text-ink-dim mb-5">
+      Ledger Block Range: <span class="font-mono text-ink">#{{ rep.block_range_start }} – #{{ rep.block_range_end }}</span>
+      &nbsp;·&nbsp; <a href="/ledger/{{ case.case_id }}" class="text-accent hover:underline">View full chain</a>
+    </div>
+    {% endif %}
+
+    <h2 class="font-head text-base font-semibold mb-2">4. Y-STR Haplotype Results</h2>
+    <table class="w-full text-sm border border-divider/30 mb-5">
+      <thead class="bg-surface-3 text-[10px] font-mono tracking-widest uppercase">
+        <tr>
+          <th class="text-left px-3 py-2">Locus</th>
+          <th class="text-left px-3 py-2">Allele</th>
+          <th class="text-left px-3 py-2">Confidence</th>
+        </tr>
+      </thead>
+      <tbody class="font-mono">
+        {% if an and an.locus_data %}
+        {% for c in an.locus_data %}
+        <tr class="border-t border-divider/30">
+          <td class="px-3 py-2">{{ c.locus }}</td>
+          <td class="px-3 py-2 text-accent">{{ c.allele }}</td>
+          <td class="px-3 py-2 text-ink-dim">{{ '%.1f'|format(c.confidence * 100) }}%</td>
+        </tr>
+        {% endfor %}
+        {% else %}
+        <tr><td colspan="3" class="text-ink-muted px-3 py-4 italic">Run pipeline to populate results.</td></tr>
+        {% endif %}
+      </tbody>
+    </table>
+
+    <h2 class="font-head text-base font-semibold mb-2">5. Statistical Interpretation</h2>
+    {% if an and an.likelihood_ratio %}
+    <div class="grid grid-cols-2 gap-4 mb-3">
+      <div class="bg-surface-3 p-4">
+        <div class="text-[10px] font-mono tracking-widest text-ink-dim uppercase">Likelihood Ratio (LR)</div>
+        <div class="font-mono text-2xl text-accent font-bold mt-1">{{ '%.2e'|format(an.likelihood_ratio) }}</div>
+        <div class="text-[11px] text-ink-muted mt-1">95% CI: {{ '%.2e'|format(an.lr_ci_low) }} — {{ '%.2e'|format(an.lr_ci_high) }}</div>
+      </div>
+      <div class="bg-surface-3 p-4">
+        <div class="text-[10px] font-mono tracking-widest text-ink-dim uppercase">Population Reference</div>
+        <div class="text-base font-bold mt-1">{{ an.population_reference }}</div>
+        <div class="text-[11px] text-ink-muted mt-1">NOC: {{ an.noc_estimate }} (posterior {{ '%.2f'|format(an.noc_posterior_top) }})</div>
+      </div>
+    </div>
+    {% endif %}
+    <div class="bg-surface-3 border-l-4 border-accent p-4 text-sm leading-relaxed mb-5">
+      <span class="font-bold">Verbal Interpretation:</span>
+      {{ rep.interpretation_text if rep and rep.interpretation_text else 'Pending analyst input.' }}
+    </div>
+
+    <h2 class="font-head text-base font-semibold mb-2">6. Algorithmic Limitations</h2>
+    <ul class="list-disc pl-5 text-sm text-ink-dim space-y-1.5 mb-5">
+      <li>Y-STR analysis cannot distinguish between individuals of the same paternal lineage.</li>
+      <li>The calculated LR assumes unrelatedness among random individuals in the sub-population database.</li>
+      <li>Pipeline {{ an.pipeline_version if an else 'Y-GEN v3.2.1' }} is validated for up to 3-person mixtures.</li>
+      <li>This evidence should be combined with autosomal STR for individual identification.</li>
+    </ul>
+
+    <hr class="my-5 border-divider/40" />
+
+    <div class="grid grid-cols-2 gap-6 text-sm">
+      <div>
+        <div class="text-[10px] font-mono tracking-widest text-ink-dim uppercase mb-1">Analyst Signature</div>
+        <div class="font-mono">{{ rep.analyst_signature if rep and rep.analyst_signature else '_____________________' }}</div>
+        {% if rep and rep.analyst_signed_at %}<div class="text-[10px] text-ink-muted mt-1">Signed: {{ rep.analyst_signed_at.strftime('%Y-%m-%d %H:%M UTC') }}</div>{% endif %}
+      </div>
+      <div>
+        <div class="text-[10px] font-mono tracking-widest text-ink-dim uppercase mb-1">Supervisor Sign-Off</div>
+        <div class="font-mono">{{ rep.supervisor_signature if rep and rep.supervisor_signature else 'Pending Review' }}</div>
+        {% if rep and rep.supervisor_signed_at %}<div class="text-[10px] text-ink-muted mt-1">Signed: {{ rep.supervisor_signed_at.strftime('%Y-%m-%d %H:%M UTC') }}</div>{% endif %}
+      </div>
+    </div>
+  </div>
+
+  <!-- Sidebar: checklist + court submission -->
+  <aside class="col-span-3 space-y-5">
+    <div class="card p-5">
+      <div class="flex items-center justify-between mb-4">
+        <h3 class="font-head text-base font-semibold">Pre-Submission Checklist</h3>
+        <span class="material-symbols-outlined text-ink-dim">checklist</span>
+      </div>
+
+      {% set ck = (rep.checklist if rep and rep.checklist else {}) %}
+      {% set items = [
+        ('manual_review_completed', 'Manual Review Completed', 'Log: ' + (rep.analyst_signed_at.strftime('%Y-%m-%d %H:%M') if rep and rep.analyst_signed_at else 'pending')),
+        ('qc_gates_passed', 'QC Gates Passed', 'All loci > 0.85'),
+        ('population_ref_verified', 'Population Ref Verified', 'YHRD v4.3 [South Asian]'),
+        ('chain_of_custody_intact', 'Chain of Custody Intact', 'Blockchain verified'),
+        ('supervisor_signoff', 'Supervisor Sign-Off', 'Required before court'),
+      ] %}
+      <div class="space-y-3" id="checklist-items">
+        {% for key, label, sub in items %}
+        <label class="flex items-start gap-2.5 text-sm">
+          <input type="checkbox" disabled {% if ck.get(key) %}checked{% endif %} class="mt-0.5 accent-accent" />
+          <div>
+            <div class="font-medium {% if ck.get(key) %}text-ink line-through{% else %}text-ink{% endif %}">{{ label }}</div>
+            <div class="text-[11px] text-ink-muted">{{ sub }}</div>
+          </div>
+        </label>
+        {% endfor %}
+      </div>
+    </div>
+
+    <div class="card p-5 border-accent/30">
+      <h3 class="font-head text-base font-semibold mb-3">Submit to Court</h3>
+      <label class="text-[10px] font-mono tracking-widest text-ink-dim uppercase">Jurisdiction</label>
+      <select id="jurisdiction" class="mb-4">
+        <option>Delhi District Court</option>
+        <option>Bombay High Court</option>
+        <option>Calcutta High Court</option>
+        <option>Madras High Court</option>
+        <option>Supreme Court of India</option>
+      </select>
+      <button id="submit-court" class="btn-primary w-full justify-center"
+              {% if not rep or not rep.supervisor_signature %}disabled{% endif %}>
+        <span class="material-symbols-outlined text-[18px]">gavel</span>
+        Submit to Court
+      </button>
+      <p class="text-[10px] text-ink-muted mt-2 italic">
+        Files via e-Courts CIS API. Requires analyst + supervisor signatures and verified chain.
+      </p>
+      {% if rep and rep.court_receipt_number %}
+      <div class="mt-3 p-3 bg-surface-3 border-l-4 border-mint text-[11px] font-mono">
+        <div class="text-ink-dim">Court Receipt</div>
+        <div class="text-mint break-all">{{ rep.court_receipt_number }}</div>
+        <div class="text-ink-muted mt-1">Filed: {{ rep.court_filed_at.strftime('%Y-%m-%d %H:%M UTC') if rep.court_filed_at else '' }}</div>
+      </div>
+      {% endif %}
+    </div>
+  </aside>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script src="/static/js/app.js"></script>
+<script>
+const CASE_ID = "{{ case.case_id }}";
+
+async function callSign(endpoint, signerName) {
+  return YT.api(`/api/reports/${CASE_ID}/${endpoint}`, {
+    method: "POST", body: { signer_name: signerName }
+  });
+}
+
+document.getElementById("sign-analyst").addEventListener("click", async () => {
+  try {
+    await callSign("sign-analyst", "Dr. Anika Sharma");
+    YT.toast("Analyst signature recorded.", "success");
+    setTimeout(() => location.reload(), 700);
+  } catch (e) { YT.toast(e.message, "error"); }
+});
+
+document.getElementById("send-supervisor").addEventListener("click", async () => {
+  YT.toast("Notification sent to supervisor.", "info");
+});
+
+document.getElementById("sign-supervisor").addEventListener("click", async () => {
+  try {
+    await callSign("sign-supervisor", "Dr. Priya Mehta");
+    YT.toast("Supervisor sign-off recorded.", "success");
+    setTimeout(() => location.reload(), 700);
+  } catch (e) { YT.toast(e.message, "error"); }
+});
+
+document.getElementById("generate-pdf").addEventListener("click", async () => {
+  try {
+    const r = await YT.api(`/api/reports/${CASE_ID}/generate-pdf`, { method: "POST" });
+    YT.toast(`PDF generated: ${r.pdf_filename}`, "success");
+  } catch (e) { YT.toast(e.message, "error"); }
+});
+
+document.getElementById("download-pdf").addEventListener("click", () => {
+  window.location.href = `/api/reports/${CASE_ID}/download-pdf`;
+});
+
+document.getElementById("submit-court").addEventListener("click", async () => {
+  if (!confirm("Submit this report to court? Once filed it cannot be edited.")) return;
+  const jurisdiction = document.getElementById("jurisdiction").value;
+  try {
+    const r = await YT.api(`/api/reports/${CASE_ID}/submit-to-court`, {
+      method: "POST", body: { court_jurisdiction: jurisdiction }
+    });
+    YT.toast(`Filed with ${r.court}. Receipt: ${r.receipt_number}`, "success", 6000);
+    setTimeout(() => location.reload(), 1500);
+  } catch (e) { YT.toast(e.message, "error", 6000); }
+});
+</script>
+{% endblock %}

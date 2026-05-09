@@ -1,0 +1,221 @@
+{% extends "_base.html" %}
+{% block title %}Dashboard — Y-TRACE INDIA{% endblock %}
+{% block topbar_breadcrumb %}<span>•</span><span class="text-accent font-mono">DASHBOARD</span>{% endblock %}
+
+{% block content %}
+<div class="flex items-end justify-between mb-6">
+  <div>
+    <h1 class="font-head text-3xl font-bold text-ink leading-tight">Dashboard</h1>
+    <p class="text-ink-dim text-sm mt-1">Cases Overview &amp; System Status</p>
+  </div>
+  <button class="btn-primary" onclick="document.getElementById('intake-modal').classList.remove('hidden')">
+    <span class="material-symbols-outlined text-[18px]">add</span>
+    NEW CASE INTAKE
+  </button>
+</div>
+
+<!-- Stat cards -->
+<div class="grid grid-cols-4 gap-5 mb-6">
+  <div class="card p-5">
+    <div class="flex items-center justify-between mb-2">
+      <span class="text-[11px] font-mono tracking-widest text-ink-dim uppercase">Active Cases</span>
+      <span class="material-symbols-outlined text-ink-muted text-[18px]">analytics</span>
+    </div>
+    <div class="font-head text-4xl font-semibold text-ink">142</div>
+    <div class="mt-2 flex gap-1 items-end h-6">
+      {% for h in [4, 7, 5, 9, 6, 8, 12] %}
+      <div class="w-2 bg-accent/70" style="height: {{ h * 2 }}px"></div>
+      {% endfor %}
+    </div>
+  </div>
+
+  <div class="card p-5 border-accent">
+    <div class="flex items-center justify-between mb-2">
+      <span class="text-[11px] font-mono tracking-widest text-ink-dim uppercase">Samples Pending QC</span>
+      <span class="material-symbols-outlined text-accent text-[18px]">science</span>
+    </div>
+    <div class="font-head text-4xl font-semibold text-accent">{{ pending_qc + 27 }}</div>
+    <a href="/cases/CFSL-DEL-2026-0418/analysis" class="mt-2 inline-flex items-center gap-1 text-xs font-mono uppercase text-accent">
+      Review <span class="material-symbols-outlined text-[14px]">arrow_forward</span>
+    </a>
+  </div>
+
+  <div class="card p-5">
+    <div class="flex items-center justify-between mb-2">
+      <span class="text-[11px] font-mono tracking-widest text-ink-dim uppercase">Court Submission Pending</span>
+      <span class="material-symbols-outlined text-ink-muted text-[18px]">flag</span>
+    </div>
+    <div class="font-head text-4xl font-semibold text-ink">12</div>
+    <div class="mt-2 inline-block pill pill-warn">3 &gt; 7 days</div>
+  </div>
+
+  <div class="card p-5">
+    <div class="flex items-center justify-between mb-2">
+      <span class="text-[11px] font-mono tracking-widest text-ink-dim uppercase">Avg DB Latency • Healthy</span>
+      <span class="w-2 h-2 bg-mint rounded-full"></span>
+    </div>
+    <div class="font-head text-4xl font-semibold text-ink">42<span class="text-lg ml-1 text-ink-dim">ms</span></div>
+  </div>
+</div>
+
+<div class="grid grid-cols-3 gap-5">
+  <!-- Cases table -->
+  <div class="col-span-2 card">
+    <div class="flex items-center justify-between px-5 py-4 border-b border-divider/30">
+      <h2 class="font-head text-base font-semibold text-ink">My Open Cases</h2>
+      <div class="flex items-center gap-2">
+        <button class="btn-ghost"><span class="material-symbols-outlined text-[18px]">filter_list</span></button>
+        <button class="btn-ghost"><span class="material-symbols-outlined text-[18px]">download</span></button>
+      </div>
+    </div>
+    <table class="w-full text-sm">
+      <thead class="text-[10px] tracking-widest uppercase font-mono text-ink-dim">
+        <tr class="border-b border-divider/30">
+          <th class="text-left px-5 py-3 font-medium">Case ID</th>
+          <th class="text-left px-3 py-3 font-medium">Sample Type</th>
+          <th class="text-left px-3 py-3 font-medium">Received</th>
+          <th class="text-left px-3 py-3 font-medium">Status</th>
+          <th class="text-left px-3 py-3 font-medium">Pillar</th>
+          <th class="text-right px-3 py-3 font-medium">Days</th>
+          <th class="px-3 py-3"></th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for c in cases %}
+        <tr class="border-b border-divider/20 hover:bg-surface-3/30">
+          <td class="px-5 py-3 font-mono text-xs">
+            <a href="/cases/{{ c.case_id }}/analysis" class="text-accent hover:underline">{{ c.case_id }}</a>
+          </td>
+          <td class="px-3 py-3 text-ink">{{ c.sample_type }}</td>
+          <td class="px-3 py-3 font-mono text-xs text-ink-dim">{{ c.received_date.strftime('%Y-%m-%d') }}</td>
+          <td class="px-3 py-3">
+            {% if c.status == 'Awaiting QC' %}<span class="pill pill-warn">{{ c.status }}</span>
+            {% elif c.status == 'In Analysis' %}<span class="pill pill-pending">{{ c.status }}</span>
+            {% elif c.status == 'Awaiting LR Computation' %}<span class="pill pill-pending">{{ c.status }}</span>
+            {% elif c.status == 'Report Ready' %}<span class="pill pill-warn">{{ c.status }}</span>
+            {% elif c.status == 'Chain Verified' %}<span class="pill pill-accent">{{ c.status }}</span>
+            {% else %}<span class="pill pill-pending">{{ c.status }}</span>{% endif %}
+          </td>
+          <td class="px-3 py-3">
+            <span class="inline-flex items-center gap-1.5 text-xs">
+              <span class="w-2 h-2 rounded-full
+                {% if c.pathway == 'YSTR-SHERLOCK' %}bg-accent
+                {% elif c.pathway == 'YBIOSENSE' %}bg-mint
+                {% else %}bg-warn{% endif %}"></span>
+              <span class="font-mono uppercase tracking-wider text-ink-dim">{{ c.pathway }}</span>
+            </span>
+          </td>
+          <td class="px-3 py-3 text-right font-mono">{{ c.days_in_queue }}</td>
+          <td class="px-3 py-3">
+            <a href="/cases/{{ c.case_id }}/analysis" class="text-ink-dim hover:text-accent">
+              <span class="material-symbols-outlined text-[18px]">more_vert</span>
+            </a>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+    <div class="px-5 py-3 border-t border-divider/30 flex items-center justify-between text-[11px] font-mono uppercase tracking-widest text-ink-dim">
+      <span>Showing {{ cases|length }} of {{ cases|length }} open cases</span>
+      <div class="flex items-center gap-3">
+        <button class="btn-ghost"><span class="material-symbols-outlined text-[16px]">chevron_left</span></button>
+        <span>Page 1 of 1</span>
+        <button class="btn-ghost"><span class="material-symbols-outlined text-[16px]">chevron_right</span></button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Recent ledger -->
+  <div class="card">
+    <div class="flex items-center justify-between px-5 py-4 border-b border-divider/30">
+      <h2 class="font-head text-base font-semibold text-ink">Recent Chain-of-Custody</h2>
+      <span class="material-symbols-outlined text-ink-dim text-[18px]">hub</span>
+    </div>
+    <div class="p-5 space-y-4 max-h-[420px] overflow-auto">
+      {% for e in recent_ledger %}
+      <div class="flex gap-3">
+        <div class="mt-1 w-2 h-2 bg-accent rotate-45 shrink-0"></div>
+        <div class="flex-1 min-w-0">
+          <div class="flex items-center justify-between text-[10px] font-mono uppercase tracking-wider text-ink-dim">
+            <span>{{ e.timestamp.strftime('%H:%M:%S') }}</span>
+            <span>BLOCK #{{ e.block_height }}</span>
+          </div>
+          <div class="font-mono text-xs text-accent truncate">{{ e.case_id_str }}</div>
+          <div class="text-sm text-ink leading-tight mt-0.5">{{ e.action }}</div>
+        </div>
+      </div>
+      {% endfor %}
+    </div>
+    <a href="/ledger" class="block text-center py-3 text-[11px] font-mono uppercase tracking-widest text-ink hover:text-accent border-t border-divider/30">
+      View Full Ledger
+    </a>
+  </div>
+</div>
+
+<!-- New case intake modal -->
+<div id="intake-modal" class="hidden fixed inset-0 bg-black/70 z-50 flex items-center justify-center p-4">
+  <div class="card-elevated p-6 w-full max-w-lg border border-accent/40">
+    <div class="flex items-start justify-between mb-4">
+      <h2 class="font-head text-xl font-bold text-ink">New Case Intake</h2>
+      <button onclick="document.getElementById('intake-modal').classList.add('hidden')" class="text-ink-dim hover:text-ink">
+        <span class="material-symbols-outlined">close</span>
+      </button>
+    </div>
+    <form id="intake-form" class="space-y-3">
+      <div>
+        <label class="text-[10px] font-mono tracking-widest text-ink-dim uppercase">Case ID</label>
+        <input name="case_id" required placeholder="CFSL-DEL-2026-XXXX" />
+      </div>
+      <div class="grid grid-cols-2 gap-3">
+        <div>
+          <label class="text-[10px] font-mono tracking-widest text-ink-dim uppercase">Sample Type</label>
+          <select name="sample_type">
+            <option>Blood</option><option>Saliva</option><option>Touch DNA</option>
+            <option>FTA Card</option><option>Semen</option>
+          </select>
+        </div>
+        <div>
+          <label class="text-[10px] font-mono tracking-widest text-ink-dim uppercase">Pathway</label>
+          <select name="pathway">
+            <option>YSTR-SHERLOCK</option><option>YBIOSENSE</option><option>YGUARD</option>
+          </select>
+        </div>
+      </div>
+      <div>
+        <label class="text-[10px] font-mono tracking-widest text-ink-dim uppercase">Evidence Type</label>
+        <input name="evidence_type" required placeholder="e.g. Vaginal swab" />
+      </div>
+      <div>
+        <label class="text-[10px] font-mono tracking-widest text-ink-dim uppercase">Collection Officer</label>
+        <input name="collection_officer" required placeholder="Insp. R. Sharma" />
+      </div>
+      <div>
+        <label class="text-[10px] font-mono tracking-widest text-ink-dim uppercase">Notes</label>
+        <textarea name="notes" rows="2"></textarea>
+      </div>
+      <div class="flex justify-end gap-3 pt-2">
+        <button type="button" class="btn-secondary" onclick="document.getElementById('intake-modal').classList.add('hidden')">Cancel</button>
+        <button type="submit" class="btn-primary">Create Case</button>
+      </div>
+    </form>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script src="/static/js/app.js"></script>
+<script>
+document.getElementById("intake-form").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const fd = new FormData(e.target);
+  const payload = Object.fromEntries(fd.entries());
+  try {
+    await YT.api("/api/cases", { method: "POST", body: payload });
+    YT.toast("Case created — chain logged.", "success");
+    setTimeout(() => location.reload(), 700);
+  } catch (err) {
+    YT.toast(err.message, "error");
+  }
+});
+</script>
+{% endblock %}

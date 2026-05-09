@@ -1,0 +1,89 @@
+{% extends "_base.html" %}
+{% block title %}Field Captures — Y-TRACE INDIA{% endblock %}
+{% block topbar_breadcrumb %}<span>•</span><span class="text-accent font-mono">FIELD CAPTURES</span>{% endblock %}
+
+{% block content %}
+<div class="flex items-end justify-between mb-6">
+  <div>
+    <h1 class="font-head text-3xl font-bold text-ink leading-tight">Field Captures</h1>
+    <p class="text-ink-dim text-sm mt-1">Lateral-flow strip readings synced from BNSS-2024 mobile forensic units (Android).</p>
+  </div>
+</div>
+
+<div class="card mb-5 p-4 border-l-4 border-accent flex gap-3">
+  <span class="material-symbols-outlined text-accent">phonelink</span>
+  <div class="text-sm text-ink-dim">
+    Field officers use the <span class="text-ink font-semibold">Y-TRACE FIELD</span> Android app at the crime scene
+    to capture and pre-screen lateral-flow strip results. Captures sync here. The mobile companion is a separate Android app
+    consuming this server's <span class="font-mono text-accent">/api/field/capture</span> endpoint.
+  </div>
+</div>
+
+<div class="card">
+  <table class="w-full text-sm">
+    <thead class="text-[10px] tracking-widest uppercase font-mono text-ink-dim">
+      <tr class="border-b border-divider/30">
+        <th class="text-left px-5 py-3 font-medium">Capture ID</th>
+        <th class="text-left px-3 py-3 font-medium">Case</th>
+        <th class="text-left px-3 py-3 font-medium">Officer</th>
+        <th class="text-left px-3 py-3 font-medium">District</th>
+        <th class="text-left px-3 py-3 font-medium">Captured</th>
+        <th class="text-left px-3 py-3 font-medium">Detected Markers</th>
+        <th class="text-left px-3 py-3 font-medium">Sync</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for c in captures %}
+      <tr class="border-b border-divider/20 hover:bg-surface-3/30 align-top">
+        <td class="px-5 py-3 font-mono text-xs text-accent">{{ c.capture_id }}</td>
+        <td class="px-3 py-3 font-mono text-xs">{{ c.case_id_str }}</td>
+        <td class="px-3 py-3">{{ c.officer_name }}<div class="text-[11px] text-ink-muted">{{ c.device_id }}</div></td>
+        <td class="px-3 py-3 text-ink-dim">{{ c.location_district }}</td>
+        <td class="px-3 py-3 font-mono text-xs text-ink-dim">{{ c.captured_at.strftime('%Y-%m-%d %H:%M') }}</td>
+        <td class="px-3 py-3">
+          <div class="space-y-1.5">
+            {% for marker, info in c.detected_lines.items() %}
+            <div class="flex items-center gap-2 text-xs">
+              <span class="font-mono w-20">{{ marker }}</span>
+              <div class="flex-1 h-1 bg-surface-4 max-w-[120px]">
+                <div class="h-full {% if info.call == 'positive' %}bg-mint{% elif info.call == 'ambiguous' %}bg-warn{% else %}bg-ink-muted{% endif %}"
+                     style="width: {{ (info.intensity * 100)|round }}%"></div>
+              </div>
+              <span class="text-[10px] uppercase font-mono
+                {% if info.call == 'positive' %}text-mint
+                {% elif info.call == 'ambiguous' %}text-warn
+                {% else %}text-ink-muted{% endif %}">{{ info.call }}</span>
+            </div>
+            {% endfor %}
+          </div>
+        </td>
+        <td class="px-3 py-3">
+          {% if c.sync_status == 'synced' %}<span class="pill pill-pass">Synced</span>{% else %}<span class="pill pill-warn">Pending</span>{% endif %}
+        </td>
+      </tr>
+      {% endfor %}
+      {% if not captures %}
+      <tr><td colspan="7" class="text-center text-ink-muted py-8">No captures yet.</td></tr>
+      {% endif %}
+    </tbody>
+  </table>
+</div>
+
+<div class="mt-5 card p-5">
+  <h3 class="font-head font-semibold mb-2">Mobile capture API endpoint</h3>
+  <pre class="bg-surface-4 p-3 font-mono text-xs text-ink-dim overflow-x-auto">POST /api/field/capture
+Content-Type: application/json
+
+{
+  "capture_id": "FC-2026-...-001",
+  "case_id_str": "CFSL-DEL-2026-0418",
+  "device_id": "FIELD-UNIT-04",
+  "officer_name": "Insp. S. Murthy",
+  "location_district": "South Delhi",
+  "detected_lines": {
+    "SRY (sex)": {"intensity": 0.92, "call": "positive"},
+    "DYS390": {"intensity": 0.78, "call": "positive"}
+  }
+}</pre>
+</div>
+{% endblock %}

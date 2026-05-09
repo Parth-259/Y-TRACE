@@ -1,0 +1,248 @@
+{% extends "_base.html" %}
+{% block title %}Sample Analysis — {{ case.case_id }}{% endblock %}
+{% block topbar_breadcrumb %}<span>•</span><span>ACTIVE CASE:</span><span class="text-accent font-mono">{{ case.case_id }}</span>{% endblock %}
+
+{% block content %}
+<div class="grid grid-cols-12 gap-5">
+
+  <!-- LEFT: metadata + pathway -->
+  <div class="col-span-3 space-y-5">
+    <div class="card p-5">
+      <h3 class="text-[10px] font-mono tracking-widest text-ink-dim uppercase mb-4">Sample Metadata</h3>
+      <dl class="text-sm space-y-2.5">
+        <div class="flex justify-between gap-3"><dt class="text-ink-dim">Case ID</dt><dd class="font-mono text-accent text-right">{{ case.case_id }}</dd></div>
+        <div class="flex justify-between gap-3"><dt class="text-ink-dim">Collection Officer</dt><dd class="text-right">{{ case.collection_officer }}</dd></div>
+        <div class="flex justify-between gap-3"><dt class="text-ink-dim">Collection Date</dt><dd class="font-mono text-xs text-right">{{ case.collection_date.strftime('%Y-%m-%d %H:%M') if case.collection_date else '—' }}</dd></div>
+        <div class="flex justify-between gap-3"><dt class="text-ink-dim">Evidence Type</dt><dd class="text-right">{{ case.evidence_type }}</dd></div>
+        <div class="flex justify-between gap-3"><dt class="text-ink-dim">Storage</dt><dd class="text-right">{{ case.storage_condition }}</dd></div>
+        <div class="flex justify-between gap-3"><dt class="text-ink-dim">Days Since</dt><dd class="font-mono text-right">{{ case.days_in_queue }}</dd></div>
+      </dl>
+    </div>
+
+    <div class="card p-5">
+      <h3 class="text-[10px] font-mono tracking-widest text-ink-dim uppercase mb-4">Detection Pathway</h3>
+      <div class="space-y-2">
+        {% for p in ['YSTR-SHERLOCK (Cas12a)', 'YBIOSENSE (A. baylyi)', 'YGUARD (toehold paper)'] %}
+        {% set p_key = p.split(' ')[0] %}
+        <label class="flex items-center justify-between p-3 cursor-pointer
+          {% if case.pathway == p_key %}border border-accent bg-surface-3{% else %}border border-divider/30{% endif %}">
+          <span class="text-sm">{{ p }}</span>
+          <input type="radio" name="pathway" value="{{ p_key }}"
+                 {% if case.pathway == p_key %}checked{% endif %}
+                 class="accent-accent" />
+        </label>
+        {% endfor %}
+      </div>
+    </div>
+  </div>
+
+  <!-- CENTER: signal trace + AI status -->
+  <div class="col-span-6 space-y-5">
+    <div class="card p-5">
+      <div class="flex items-center justify-between mb-4">
+        <h3 class="text-[10px] font-mono tracking-widest text-ink-dim uppercase">Raw Signal Trace</h3>
+        <span class="pill pill-accent flex items-center gap-1.5">
+          <span class="w-1.5 h-1.5 bg-accent rounded-full"></span>
+          Allele Call Confidence: <span id="conf-pct" class="font-mono">—</span>
+        </span>
+      </div>
+      <canvas id="trace-chart" width="700" height="280"></canvas>
+      <div class="mt-3 flex items-center gap-4 text-xs font-mono">
+        <span class="flex items-center gap-1.5"><span class="w-3 h-0.5 bg-accent"></span>DYS390</span>
+        <span class="flex items-center gap-1.5"><span class="w-3 h-0.5 bg-mint"></span>DYS389I</span>
+        <span class="flex items-center gap-1.5"><span class="w-3 h-0.5 bg-warn"></span>DYS19</span>
+      </div>
+    </div>
+
+    <div class="card p-5">
+      <h3 class="text-[10px] font-mono tracking-widest text-ink-dim uppercase mb-4">AI Pipeline Status</h3>
+      <div class="flex items-center justify-between" id="pipeline-stepper">
+        {% for step in ['Allele Calling', 'Mixture Deconv.', 'Haplotype Match', 'LR Computation', 'Chain Logging'] %}
+        <div class="flex flex-col items-center gap-2 flex-1 relative">
+          {% if not loop.last %}
+          <div class="absolute top-4 left-1/2 right-0 h-px bg-divider"></div>
+          {% endif %}
+          <div class="step-dot relative w-8 h-8 border border-divider rounded-full bg-surface-2 flex items-center justify-center">
+            <span class="material-symbols-outlined text-ink-muted text-[16px]">hourglass_empty</span>
+          </div>
+          <span class="text-[10px] font-mono uppercase text-ink-dim text-center">{{ step }}</span>
+        </div>
+        {% endfor %}
+      </div>
+      <div class="mt-5 flex justify-end">
+        <button id="run-pipeline" class="btn-primary">
+          <span class="material-symbols-outlined text-[18px]">play_arrow</span>
+          Run Full Pipeline
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- RIGHT: QC + actions -->
+  <div class="col-span-3 space-y-5">
+    <div class="card p-5">
+      <h3 class="text-[10px] font-mono tracking-widest text-ink-dim uppercase mb-4">Quality Control</h3>
+      <div id="qc-list" class="space-y-2">
+        <div class="text-xs text-ink-muted">Loading…</div>
+      </div>
+    </div>
+
+    <button class="btn-secondary w-full">
+      <span class="material-symbols-outlined text-[18px]">edit</span>
+      Manual Override
+    </button>
+
+    <button id="send-reviewer" class="btn-primary w-full justify-center">
+      <span class="material-symbols-outlined text-[18px]">send</span>
+      Send to Reviewer
+    </button>
+
+    <a href="/cases/{{ case.case_id }}/mixture" class="btn-secondary w-full justify-center">
+      <span class="material-symbols-outlined text-[18px]">scatter_plot</span>
+      Mixture View
+    </a>
+    <a href="/reports/{{ case.case_id }}" class="btn-secondary w-full justify-center">
+      <span class="material-symbols-outlined text-[18px]">description</span>
+      View Report
+    </a>
+  </div>
+</div>
+
+<div class="mt-6 card p-4 border-l-4 border-accent flex items-center gap-3">
+  <span class="material-symbols-outlined text-accent">info</span>
+  <span class="text-xs text-ink-dim">All actions on this case are recorded to the chain of custody ledger. Block height will increment on submit.</span>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script src="/static/js/app.js"></script>
+<script>
+const CASE_ID = "{{ case.case_id }}";
+
+function drawChart(canvas, trace) {
+  const ctx = canvas.getContext("2d");
+  const W = canvas.width, H = canvas.height;
+  ctx.clearRect(0, 0, W, H);
+
+  // Find bounds
+  const tMax = Math.max(...trace.map(p => p.t));
+  const yMax = Math.max(...trace.flatMap(p => [p.DYS390 || 0, p.DYS389I || 0, p.DYS19 || 0]));
+  const pad = { l: 50, r: 10, t: 10, b: 30 };
+
+  // Gridlines
+  ctx.strokeStyle = "#2A5C4A"; ctx.lineWidth = 0.5;
+  for (let i = 0; i <= 5; i++) {
+    const y = pad.t + (H - pad.t - pad.b) * (i / 5);
+    ctx.beginPath(); ctx.moveTo(pad.l, y); ctx.lineTo(W - pad.r, y); ctx.stroke();
+  }
+  // Axes labels
+  ctx.fillStyle = "#8A938D"; ctx.font = "10px 'JetBrains Mono', monospace";
+  for (let i = 0; i <= 5; i++) {
+    const v = Math.round(yMax * (1 - i / 5));
+    const y = pad.t + (H - pad.t - pad.b) * (i / 5);
+    ctx.fillText(v, 4, y + 3);
+  }
+  ctx.fillText("Time (min)", W / 2 - 30, H - 8);
+  ctx.save();
+  ctx.translate(14, H / 2);
+  ctx.rotate(-Math.PI / 2);
+  ctx.fillText("RFU", 0, 0);
+  ctx.restore();
+
+  function plotLocus(key, color) {
+    ctx.strokeStyle = color; ctx.lineWidth = 2;
+    ctx.beginPath();
+    trace.forEach((p, i) => {
+      const x = pad.l + (W - pad.l - pad.r) * (p.t / tMax);
+      const y = pad.t + (H - pad.t - pad.b) * (1 - (p[key] || 0) / yMax);
+      if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+    });
+    ctx.stroke();
+  }
+  plotLocus("DYS390", "#D4F542");
+  plotLocus("DYS389I", "#7FFFB0");
+  plotLocus("DYS19", "#FF6B6B");
+}
+
+function renderQC(qc) {
+  const el = document.getElementById("qc-list");
+  el.innerHTML = "";
+  for (const [k, v] of Object.entries(qc)) {
+    const cls = v.status === "warn" ? "pill-warn" : v.status === "fail" ? "pill-warn" : "pill-pass";
+    el.insertAdjacentHTML("beforeend", `
+      <div class="flex items-center justify-between py-2 ${v.status === 'warn' ? 'bg-warn-dark/30 px-2' : ''}">
+        <div>
+          <div class="text-sm">${k}</div>
+          <div class="text-[10px] font-mono text-ink-muted">${v.value}</div>
+        </div>
+        <span class="pill ${cls}">${v.status.toUpperCase()}</span>
+      </div>
+    `);
+  }
+}
+
+function setStepperProgress(completed) {
+  const steps = document.querySelectorAll("#pipeline-stepper .step-dot");
+  steps.forEach((dot, i) => {
+    if (i < completed) {
+      dot.classList.remove("border-divider", "bg-surface-2");
+      dot.classList.add("border-mint", "bg-mint/15");
+      dot.innerHTML = '<span class="material-symbols-outlined text-mint text-[16px]">check</span>';
+    } else if (i === completed) {
+      dot.classList.remove("border-divider", "bg-surface-2");
+      dot.classList.add("border-accent", "bg-accent/15");
+      dot.innerHTML = '<span class="material-symbols-outlined text-accent text-[16px]">cached</span>';
+    }
+  });
+}
+
+async function loadAnalysis() {
+  try {
+    const data = await YT.api(`/api/cases/${CASE_ID}/analysis`);
+    document.getElementById("conf-pct").textContent =
+      ((data.allele_call_confidence || 0) * 100).toFixed(0) + "%";
+    drawChart(document.getElementById("trace-chart"), data.signal_trace || []);
+    renderQC(data.qc_results || {});
+    if (data.exists) setStepperProgress(data.likelihood_ratio ? 5 : 2);
+    else setStepperProgress(0);
+  } catch (e) {
+    YT.toast(e.message, "error");
+  }
+}
+
+document.getElementById("run-pipeline").addEventListener("click", async () => {
+  const btn = document.getElementById("run-pipeline");
+  btn.disabled = true; btn.innerText = "Running...";
+  try {
+    // visual progress
+    for (let i = 1; i <= 4; i++) {
+      setStepperProgress(i);
+      await new Promise(r => setTimeout(r, 350));
+    }
+    await YT.api(`/api/cases/${CASE_ID}/run-pipeline`, { method: "POST" });
+    setStepperProgress(5);
+    YT.toast("Pipeline run complete — ledger block appended.", "success");
+    await loadAnalysis();
+  } catch (e) {
+    YT.toast(e.message, "error");
+  } finally {
+    btn.disabled = false;
+    btn.innerHTML = '<span class="material-symbols-outlined text-[18px]">play_arrow</span> Run Full Pipeline';
+  }
+});
+
+document.getElementById("send-reviewer").addEventListener("click", async () => {
+  try {
+    const r = await YT.api(`/api/cases/${CASE_ID}/send-to-reviewer`, {
+      method: "POST", body: { note: "Routine review" }
+    });
+    YT.toast(`Sent to reviewer — block #${r.block_height}.`, "success");
+    setTimeout(() => location.href = `/reports/${CASE_ID}`, 800);
+  } catch (e) {
+    YT.toast(e.message, "error");
+  }
+});
+
+loadAnalysis();
+</script>
+{% endblock %}
